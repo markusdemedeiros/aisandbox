@@ -1,0 +1,30 @@
+fno / aisandbox setup
+=====================
+
+Profiles: personal, work, vibe, glm
+
+Build image (once)
+- cd Dockerfiles
+- ./build.sh personal   (say y to "Build the aisandbox image?")
+
+Set up a profile (once each)
+- cd Dockerfiles
+- personal: ./build.sh personal  -> browser login to Claude Code
+- work:     ./build.sh work      -> browser login to Claude Code
+- vibe:     ./build.sh vibe       -> log into Mistral Vibe CLI
+- glm:      ./build.sh glm       -> paste z.ai API key when prompted
+
+Daily use
+- cd <project>
+- fno <profile>          enter/create sandbox (drops to shell)
+- run tool inside: claude  (personal/work/glm) or vibe (vibe)
+
+Other
+- fno <profile> nuke     delete that container
+- fno --help             help
+- detach (keep running): Ctrl+P then Ctrl+Q
+
+Notes
+- container is per project dir + profile
+- creds persist in volume claude-creds-<profile> (+ shared vibe volume)
+- glm key stored plaintext in claude-creds-glm volume

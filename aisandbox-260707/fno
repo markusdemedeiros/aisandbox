@@ -1,0 +1,71 @@
+#!/bin/bash
+#
+# fno - start or reattach to a persistent aisandbox container
+#
+# Container name is derived from the current directory and profile, so each
+# project+profile combination gets its own persistent sandbox.
+#
+# Profiles (each comes equipped with the right tool/credentials):
+#   personal   Claude Code, personal login
+#   work       Claude Code, work login
+#   vibe       Mistral Vibe CLI
+#   glm        Claude Code pointed at z.ai / GLM models
+#
+# Usage:
+#   fno <profile>         Enter the container (creates or reattaches)
+#                         profile is one of: personal work vibe glm
+#   fno <profile> nuke    Delete the existing container
+#   fno --help            Show this help message
+#
+# Detach without stopping: Ctrl+P then Ctrl+Q
+#
+
+set -e
+
+PROFILES="personal work vibe glm"
+
+if [[ "$1" == "--help" || "$1" == "-h" ]]; then
+  sed -n '2,/^$/s/^# \{0,1\}//p' "$0"
+  exit 0
+fi
+
+profile="$1"
+shift || true
+
+# Validate the profile against the fixed set.
+if [[ -z "$profile" ]] || ! [[ " $PROFILES " == *" $profile "* ]]; then
+  echo "Usage: fno <profile> [nuke]" >&2
+  echo "  <profile> must be one of: $PROFILES" >&2
+  exit 1
+fi
+
+dir="$(basename "$(pwd)" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9-' '-')"
+name="aisandbox-${dir}-${profile}"
+volume="claude-creds-${profile}"
+vibe_volume="vibe"   # single shared vibe volume across all profiles
+
+if [[ "$1" == "nuke" ]]; then
+  if docker ps -a --format '{{.Names}}' | grep -q "^${name}$"; then
+    echo "Removing existing container: $name"
+    docker rm -f "$name" > /dev/null
+  fi
+else
+
+if docker ps -a --format '{{.Names}}' | grep -q "^${name}$"; then
+  echo "Reattaching to: $name"
+  docker start -ai "$name"
+else
+  echo "Creating new container: $name (profile: $profile)"
+  docker run -it --name "$name" \
+    --ulimit nofile=1048575 \
+    --cap-drop=ALL \
+    --security-opt=no-new-privileges \
+    --memory=8g \
+    --cpus=4 \
+    -v "$(pwd):/workspace" \
+    -v "$volume:/home/dev/.claude" \
+    -v "$vibe_volume:/home/dev/.vibe" \
+    -w /workspace aisandbox
+fi
+
+fi
